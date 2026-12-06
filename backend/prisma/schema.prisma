@@ -1,0 +1,132 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  OWNER
+  STAFF
+  CUSTOMER
+}
+
+enum ServiceUnit {
+  KG
+  PCS
+}
+
+enum OrderStatus {
+  PENDING
+  PICKED_UP
+  WASHING
+  DRYING
+  IRONING
+  READY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+}
+
+model Tenant {
+  id        String    @id @default(uuid())
+  name      String
+  slug      String    @unique
+  address   String?
+  phone     String?
+  isActive  Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  users     User[]
+  services  Service[]
+  orders    Order[]
+}
+
+model User {
+  id        String   @id @default(uuid())
+  tenantId  String?
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  role      Role     @default(CUSTOMER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant          Tenant?         @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  customerOrders  Order[]         @relation("CustomerOrders")
+  trackingUpdates OrderTracking[] @relation("TrackingUpdates")
+
+  @@index([tenantId])
+}
+
+model Service {
+  id             String      @id @default(uuid())
+  tenantId       String
+  name           String
+  price          Int
+  unit           ServiceUnit @default(KG)
+  estimatedHours Int         @default(24)
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+
+  @@index([tenantId])
+}
+
+model Order {
+  id            String        @id @default(uuid())
+  orderCode     String        @unique
+  tenantId      String
+  customerId    String
+  status        OrderStatus   @default(PENDING)
+  paymentStatus PaymentStatus @default(UNPAID)
+  totalPrice    Int           @default(0)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer  User            @relation("CustomerOrders", fields: [customerId], references: [id])
+  items     OrderItem[]
+  trackings OrderTracking[]
+
+  @@index([tenantId])
+  @@index([customerId])
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  serviceId String
+  quantity  Float
+  subtotal  Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id])
+}
+
+model OrderTracking {
+  id          String      @id @default(uuid())
+  orderId     String
+  status      OrderStatus
+  note        String?
+  updatedById String?
+  createdAt   DateTime    @default(now())
+
+  order     Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  updatedBy User? @relation("TrackingUpdates", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
