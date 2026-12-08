@@ -1,0 +1,417 @@
+import 'package:flutter/material.dart';
+import '../core/session_manager.dart';
+import '../services/auth_service.dart';
+import '../services/order_service.dart';
+import 'login_screen.dart';
+import 'track_order_screen.dart';
+
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen> {
+  Map<String, dynamic>? _user;
+  Map<String, dynamic>? _tenant;
+  List<dynamic> _orders = [];
+  bool _isLoading = true;
+
+  static const List<String> _orderStatuses = [
+    'PENDING',
+    'PICKED_UP',
+    'WASHING',
+    'DRYING',
+    'IRONING',
+    'READY',
+    'DELIVERED',
+    'CANCELLED',
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadInitialData();
+  }
+
+  Future<void> _loadInitialData() async {
+    setState(() => _isLoading = true);
+    try {
+      final user = await SessionManager.getUser();
+      final tenant = await SessionManager.getTenant();
+      final orders = await OrderService.getOrders();
+      setState(() {
+        _user = user;
+        _tenant = tenant;
+        _orders = orders;
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat data: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _logout() async {
+    await AuthService.logout();
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+  }
+
+  Future<void> _showCreateOrderDialog() async {
+    List<dynamic> services = [];
+    try {
+      services = await OrderService.getServices();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengambil layanan: $e')),
+      );
+      return;
+    }
+
+    if (services.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Outlet belum memiliki layanan aktif.')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final qtyCtrl = TextEditingController(text: '1');
+    final notesCtrl = TextEditingController();
+    String selectedServiceId = services.first['id'] as String;
+    String paymentStatus = 'UNPAID';
+
+    await showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('Buat Order Laundry Baru'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(labelText: 'Nama Pelanggan *'),
+                    ),
+                    TextField(
+                      controller: emailCtrl,
+                      decoration: const InputDecoration(labelText: 'Email Pelanggan *'),
+                    ),
+                    TextField(
+                      controller: phoneCtrl,
+                      decoration: const InputDecoration(labelText: 'No. HP Pelanggan'),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedServiceId,
+                      decoration: const InputDecoration(labelText: 'Pilih Layanan'),
+                      items: services.map<DropdownMenuItem<String>>((s) {
+                        return DropdownMenuItem<String>(
+                          value: s['id'] as String,
+                          child: Text('${s['name']} (Rp ${s['price']}/${s['unit']})'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedServiceId = val);
+                        }
+                      },
+                    ),
+                    TextField(
+                      controller: qtyCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Berat / Jumlah (Kg / Pcs) *'),
+                    ),
+                    TextField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(labelText: 'Catatan (opsional)'),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: paymentStatus,
+                      decoration: const InputDecoration(labelText: 'Status Pembayaran'),
+                      items: const [
+                        DropdownMenuItem(value: 'UNPAID', child: Text('Belum Bayar (UNPAID)')),
+                        DropdownMenuItem(value: 'PAID', child: Text('Lunas (PAID)')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => paymentStatus = val);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final qty = double.tryParse(qtyCtrl.text) ?? 0;
+                    if (nameCtrl.text.isEmpty || emailCtrl.text.isEmpty || qty <= 0) {
+                      return;
+                    }
+                    Navigator.pop(ctx);
+                    final res = await OrderService.createOrder(
+                      customerName: nameCtrl.text.trim(),
+                      customerEmail: emailCtrl.text.trim(),
+                      customerPhone: phoneCtrl.text.trim(),
+                      serviceId: selectedServiceId,
+                      quantity: qty,
+                      notes: notesCtrl.text.trim(),
+                      paymentStatus: paymentStatus,
+                    );
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          res['success'] == true
+                              ? 'Order berhasil dibuat!'
+                              : (res['message'] ?? 'Gagal membuat order'),
+                        ),
+                      ),
+                    );
+                    _loadInitialData();
+                  },
+                  child: const Text('Simpan Order'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _showUpdateOrderSheet(Map<String, dynamic> order) async {
+    String selectedStatus = order['status'] as String;
+    String selectedPayment = order['paymentStatus'] as String;
+    final noteCtrl = TextEditingController();
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 20,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Kelola Order ${order['orderCode']}',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: selectedStatus,
+                    decoration: const InputDecoration(
+                      labelText: 'Status Pengerjaan',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: _orderStatuses
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setSheetState(() => selectedStatus = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: noteCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Catatan Progres (misal: Masuk mesin pengering)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: selectedPayment,
+                    decoration: const InputDecoration(
+                      labelText: 'Status Pembayaran',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'UNPAID', child: Text('UNPAID')),
+                      DropdownMenuItem(value: 'PAID', child: Text('PAID')),
+                    ],
+                    onChanged: (val) {
+                      if (val != null) setSheetState(() => selectedPayment = val);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      final id = order['id'] as String;
+                      if (selectedStatus != order['status'] || noteCtrl.text.isNotEmpty) {
+                        await OrderService.updateOrderStatus(
+                          id,
+                          selectedStatus,
+                          note: noteCtrl.text.trim(),
+                        );
+                      }
+                      if (selectedPayment != order['paymentStatus']) {
+                        await OrderService.updatePaymentStatus(id, selectedPayment);
+                      }
+                      _loadInitialData();
+                    },
+                    child: const Text('Simpan Perubahan'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final role = _user?['role'] ?? '';
+    final isStaffOrOwner = role == 'OWNER' || role == 'STAFF';
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_tenant?['name'] ?? 'LaundryTrack'),
+            Text(
+              '${_user?['name'] ?? ''} ($role)',
+              style: const TextStyle(fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Lacak Resi',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const TrackOrderScreen()),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadInitialData,
+          ),
+          IconButton(
+            tooltip: 'Logout',
+            icon: const Icon(Icons.logout),
+            onPressed: _logout,
+          ),
+        ],
+      ),
+      floatingActionButton: isStaffOrOwner
+          ? FloatingActionButton.extended(
+              onPressed: _showCreateOrderDialog,
+              icon: const Icon(Icons.add),
+              label: const Text('Order Baru'),
+            )
+          : null,
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : _orders.isEmpty
+              ? const Center(child: Text('Belum ada transaksi order.'))
+              : RefreshIndicator(
+                  onRefresh: _loadInitialData,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: _orders.length,
+                    itemBuilder: (context, index) {
+                      final order = _orders[index] as Map<String, dynamic>;
+                      final customer = order['customer'] as Map<String, dynamic>?;
+                      final isPaid = order['paymentStatus'] == 'PAID';
+
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: ListTile(
+                          title: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                order['orderCode'] ?? '',
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              Chip(
+                                label: Text(
+                                  order['status'] ?? '',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Pelanggan: ${customer?['name'] ?? '-'}'),
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Text(
+                                    'Rp ${order['totalPrice']}',
+                                    style: const TextStyle(fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: isPaid ? Colors.green.shade100 : Colors.orange.shade100,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      order['paymentStatus'] ?? 'UNPAID',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                        color: isPaid ? Colors.green.shade900 : Colors.orange.shade900,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          trailing: isStaffOrOwner ? const Icon(Icons.edit_note) : null,
+                          onTap: isStaffOrOwner ? () => _showUpdateOrderSheet(order) : null,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+    );
+  }
+}
