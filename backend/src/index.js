@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const prisma = require('./config/prisma');
@@ -6,6 +6,7 @@ const authRoutes = require('./routes/authRoutes');
 const serviceRoutes = require('./routes/serviceRoutes');
 const staffRoutes = require('./routes/staffRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const tenantRoutes = require('./routes/tenantRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -34,6 +35,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/services', serviceRoutes);
 app.use('/api/staff', staffRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/tenants', tenantRoutes);
 
 app.listen(PORT, () => {
     console.log(`Server LaundryTrack berjalan di http://localhost:${PORT}`);

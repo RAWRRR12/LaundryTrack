@@ -25,6 +25,19 @@ class OrderService {
     throw Exception(body['message'] ?? 'Gagal mengambil daftar order.');
   }
 
+  static Future getOrderById(String orderId) async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/orders/$orderId'),
+      headers: Map.from(await _authHeaders()),
+    );
+
+    final body = jsonDecode(response.body) as Map;
+    if (response.statusCode == 200 && body['status'] == 'OK') {
+      return body['data'] as Map;
+    }
+    throw Exception(body['message'] ?? 'Gagal mengambil detail order.');
+  }
+
   static Future getServices() async {
     final response = await http.get(
       Uri.parse('${ApiConfig.baseUrl}/services'),
@@ -36,6 +49,19 @@ class OrderService {
       return body['data'] as List;
     }
     throw Exception(body['message'] ?? 'Gagal mengambil daftar layanan.');
+  }
+
+  static Future getPublicTenants() async {
+    final response = await http.get(
+      Uri.parse('${ApiConfig.baseUrl}/tenants'),
+      headers: {'Content-Type': 'application/json'},
+    );
+
+    final body = jsonDecode(response.body) as Map;
+    if (response.statusCode == 200 && body['status'] == 'OK') {
+      return body['data'] as List;
+    }
+    throw Exception(body['message'] ?? 'Gagal mengambil daftar outlet.');
   }
 
   static Future createOrder({
@@ -69,6 +95,34 @@ class OrderService {
     return {
       'success': false,
       'message': body['message'] ?? 'Gagal membuat order.',
+    };
+  }
+
+  static Future createCustomerOrder({
+    required String tenantId,
+    required String serviceId,
+    required double quantity,
+    String? notes,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/orders'),
+      headers: Map.from(await _authHeaders()),
+      body: jsonEncode({
+        'tenantId': tenantId,
+        'notes': notes,
+        'items': [
+          {'serviceId': serviceId, 'quantity': quantity}
+        ],
+      }),
+    );
+
+    final body = jsonDecode(response.body) as Map;
+    if (response.statusCode == 201 && body['status'] == 'OK') {
+      return {'success': true, 'data': body['data']};
+    }
+    return {
+      'success': false,
+      'message': body['message'] ?? 'Gagal membuat pesanan.',
     };
   }
 

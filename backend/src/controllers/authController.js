@@ -1,4 +1,4 @@
-const bcrypt = require('bcryptjs');
+﻿const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 
@@ -254,9 +254,77 @@ const getMe = async (req, res) => {
     }
 };
 
+// 5. Update Profil User & Info Outlet (jika OWNER)
+const updateProfile = async (req, res) => {
+    try {
+        const { name, phone, password, outletName, outletAddress, outletPhone } = req.body;
+        const userId = req.user.userId;
+
+        const updateUserData = {};
+        if (name && name.trim()) updateUserData.name = name.trim();
+        if (phone !== undefined) updateUserData.phone = phone.trim() || null;
+        if (password && password.trim()) {
+            if (password.trim().length < 6) {
+                return res.status(400).json({
+                    status: 'ERROR',
+                    message: 'Password baru minimal 6 karakter.',
+                });
+            }
+            updateUserData.password = await bcrypt.hash(password.trim(), 10);
+        }
+
+        const result = await prisma.$transaction(async (tx) => {
+            const updatedUser = await tx.user.update({
+                where: { id: userId },
+                data: updateUserData,
+                select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    phone: true,
+                    role: true,
+                    tenantId: true,
+                },
+            });
+
+            let updatedTenant = null;
+            if (req.user.role === 'OWNER' && req.user.tenantId) {
+                const updateTenantData = {};
+                if (outletName && outletName.trim()) updateTenantData.name = outletName.trim();
+                if (outletAddress !== undefined) updateTenantData.address = outletAddress.trim() || null;
+                if (outletPhone !== undefined) updateTenantData.phone = outletPhone.trim() || null;
+
+                updatedTenant = await tx.tenant.update({
+                    where: { id: req.user.tenantId },
+                    data: updateTenantData,
+                });
+            } else if (req.user.tenantId) {
+                updatedTenant = await tx.tenant.findUnique({
+                    where: { id: req.user.tenantId },
+                });
+            }
+
+            return { user: updatedUser, tenant: updatedTenant };
+        });
+
+        res.json({
+            status: 'OK',
+            message: 'Profil berhasil diperbarui.',
+            data: result,
+        });
+    } catch (error) {
+        res.status(500).json({
+            status: 'ERROR',
+            message: 'Gagal memperbarui profil.',
+            error: error.message,
+        });
+    }
+};
+
 module.exports = {
     registerOwner,
     registerCustomer,
     login,
     getMe,
+    updateProfile,
 };

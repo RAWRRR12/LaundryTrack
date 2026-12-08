@@ -1,8 +1,11 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../core/session_manager.dart';
 import '../services/auth_service.dart';
 import '../services/order_service.dart';
 import 'login_screen.dart';
+import 'manage_outlet_screen.dart';
+import 'order_detail_screen.dart';
+import 'profile_screen.dart';
 import 'track_order_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -13,21 +16,10 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  Map<String, dynamic>? _user;
-  Map<String, dynamic>? _tenant;
-  List<dynamic> _orders = [];
+  Map? _user;
+  Map? _tenant;
+  List _orders = [];
   bool _isLoading = true;
-
-  static const List<String> _orderStatuses = [
-    'PENDING',
-    'PICKED_UP',
-    'WASHING',
-    'DRYING',
-    'IRONING',
-    'READY',
-    'DELIVERED',
-    'CANCELLED',
-  ];
 
   @override
   void initState() {
@@ -67,7 +59,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _showCreateOrderDialog() async {
-    List<dynamic> services = [];
+    List services = [];
     try {
       services = await OrderService.getServices();
     } catch (e) {
@@ -204,90 +196,130 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Future<void> _showUpdateOrderSheet(Map<String, dynamic> order) async {
-    String selectedStatus = order['status'] as String;
-    String selectedPayment = order['paymentStatus'] as String;
-    final noteCtrl = TextEditingController();
+  Future<void> _showCustomerOrderDialog() async {
+    List tenants = [];
+    try {
+      tenants = await OrderService.getPublicTenants();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengambil daftar outlet: $e')),
+      );
+      return;
+    }
 
-    await showModalBottomSheet(
+    final availableTenants = tenants
+        .where((t) => (t['services'] as List?)?.isNotEmpty == true)
+        .toList();
+
+    if (availableTenants.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Belum ada outlet yang membuka layanan.')),
+      );
+      return;
+    }
+
+    if (!mounted) return;
+
+    Map selectedTenant = availableTenants.first as Map;
+    List currentServices = selectedTenant['services'] as List;
+    String selectedServiceId = currentServices.first['id'] as String;
+    final qtyCtrl = TextEditingController(text: '1');
+    final notesCtrl = TextEditingController();
+
+    await showDialog(
       context: context,
-      isScrollControlled: true,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                left: 16,
-                right: 16,
-                top: 20,
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Kelola Order ${order['orderCode']}',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    value: selectedStatus,
-                    decoration: const InputDecoration(
-                      labelText: 'Status Pengerjaan',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: _orderStatuses
-                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) setSheetState(() => selectedStatus = val);
-                    },
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: noteCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Catatan Progres (misal: Masuk mesin pengering)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    value: selectedPayment,
-                    decoration: const InputDecoration(
-                      labelText: 'Status Pembayaran',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'UNPAID', child: Text('UNPAID')),
-                      DropdownMenuItem(value: 'PAID', child: Text('PAID')),
-                    ],
-                    onChanged: (val) {
-                      if (val != null) setSheetState(() => selectedPayment = val);
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () async {
-                      Navigator.pop(ctx);
-                      final id = order['id'] as String;
-                      if (selectedStatus != order['status'] || noteCtrl.text.isNotEmpty) {
-                        await OrderService.updateOrderStatus(
-                          id,
-                          selectedStatus,
-                          note: noteCtrl.text.trim(),
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              title: const Text('Pesan Laundry'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    DropdownButtonFormField<String>(
+                      value: selectedTenant['id'] as String,
+                      decoration: const InputDecoration(labelText: 'Pilih Outlet Laundry'),
+                      items: availableTenants.map<DropdownMenuItem<String>>((t) {
+                        return DropdownMenuItem<String>(
+                          value: t['id'] as String,
+                          child: Text(t['name'] ?? ''),
                         );
-                      }
-                      if (selectedPayment != order['paymentStatus']) {
-                        await OrderService.updatePaymentStatus(id, selectedPayment);
-                      }
-                      _loadInitialData();
-                    },
-                    child: const Text('Simpan Perubahan'),
-                  ),
-                ],
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          final found = availableTenants.firstWhere((t) => t['id'] == val) as Map;
+                          final srvs = found['services'] as List;
+                          setDialogState(() {
+                            selectedTenant = found;
+                            currentServices = srvs;
+                            selectedServiceId = srvs.first['id'] as String;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: selectedServiceId,
+                      decoration: const InputDecoration(labelText: 'Pilih Layanan'),
+                      items: currentServices.map<DropdownMenuItem<String>>((s) {
+                        return DropdownMenuItem<String>(
+                          value: s['id'] as String,
+                          child: Text('${s['name']} (Rp ${s['price']}/${s['unit']})'),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() => selectedServiceId = val);
+                        }
+                      },
+                    ),
+                    TextField(
+                      controller: qtyCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(labelText: 'Perkiraan Berat / Jumlah (Kg / Pcs) *'),
+                    ),
+                    TextField(
+                      controller: notesCtrl,
+                      decoration: const InputDecoration(labelText: 'Catatan / Alamat Jemput (opsional)'),
+                    ),
+                  ],
+                ),
               ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: () async {
+                    final qty = double.tryParse(qtyCtrl.text) ?? 0;
+                    if (qty <= 0) return;
+
+                    Navigator.pop(ctx);
+                    final res = await OrderService.createCustomerOrder(
+                      tenantId: selectedTenant['id'] as String,
+                      serviceId: selectedServiceId,
+                      quantity: qty,
+                      notes: notesCtrl.text.trim(),
+                    );
+                    if (!mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          res['success'] == true
+                              ? 'Pesanan berhasil dibuat!'
+                              : (res['message'] ?? 'Gagal membuat pesanan'),
+                        ),
+                      ),
+                    );
+                    _loadInitialData();
+                  },
+                  child: const Text('Kirim Pesanan'),
+                ),
+              ],
             );
           },
         );
@@ -297,8 +329,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final role = _user?['role'] ?? '';
+    final role = (_user?['role'] as String?) ?? '';
     final isStaffOrOwner = role == 'OWNER' || role == 'STAFF';
+    final isCustomer = role == 'CUSTOMER';
 
     return Scaffold(
       appBar: AppBar(
@@ -313,6 +346,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ],
         ),
         actions: [
+          if (role == 'OWNER')
+            IconButton(
+              tooltip: 'Kelola Outlet (Layanan & Staf)',
+              icon: const Icon(Icons.storefront),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ManageOutletScreen()),
+                );
+              },
+            ),
           IconButton(
             tooltip: 'Lacak Resi',
             icon: const Icon(Icons.qr_code_scanner),
@@ -321,6 +365,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 context,
                 MaterialPageRoute(builder: (_) => const TrackOrderScreen()),
               );
+            },
+          ),
+          IconButton(
+            tooltip: 'Profil Saya',
+            icon: const Icon(Icons.account_circle),
+            onPressed: () async {
+              final updated = await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const ProfileScreen()),
+              );
+              if (updated == true) _loadInitialData();
             },
           ),
           IconButton(
@@ -341,7 +396,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.add),
               label: const Text('Order Baru'),
             )
-          : null,
+          : isCustomer
+              ? FloatingActionButton.extended(
+                  onPressed: _showCustomerOrderDialog,
+                  icon: const Icon(Icons.local_laundry_service),
+                  label: const Text('Pesan Laundry'),
+                )
+              : null,
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _orders.isEmpty
@@ -352,8 +413,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     padding: const EdgeInsets.all(12),
                     itemCount: _orders.length,
                     itemBuilder: (context, index) {
-                      final order = _orders[index] as Map<String, dynamic>;
-                      final customer = order['customer'] as Map<String, dynamic>?;
+                      final order = _orders[index] as Map;
+                      final customer = order['customer'] as Map?;
+                      final orderTenant = order['tenant'] as Map?;
                       final isPaid = order['paymentStatus'] == 'PAID';
 
                       return Card(
@@ -377,7 +439,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Pelanggan: ${customer?['name'] ?? '-'}'),
+                              Text(
+                                isCustomer
+                                    ? 'Outlet: ${orderTenant?['name'] ?? '-'}'
+                                    : 'Pelanggan: ${customer?['name'] ?? '-'}',
+                              ),
                               const SizedBox(height: 4),
                               Row(
                                 children: [
@@ -405,8 +471,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ),
                             ],
                           ),
-                          trailing: isStaffOrOwner ? const Icon(Icons.edit_note) : null,
-                          onTap: isStaffOrOwner ? () => _showUpdateOrderSheet(order) : null,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () async {
+                            final changed = await Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => OrderDetailScreen(
+                                  orderId: order['id'] as String,
+                                  role: role,
+                                ),
+                              ),
+                            );
+                            if (changed == true) _loadInitialData();
+                          },
                         ),
                       );
                     },

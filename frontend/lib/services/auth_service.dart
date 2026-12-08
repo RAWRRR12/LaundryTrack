@@ -60,7 +60,7 @@ class AuthService {
 
     return {
       'success': false,
-      'message': (body['error'] != null ? ' ()' : (body['message'] ?? 'Registrasi pelanggan gagal.')),
+      'message': body['message'] ?? 'Registrasi pelanggan gagal.',
     };
   }
 
@@ -101,7 +101,52 @@ class AuthService {
 
     return {
       'success': false,
-      'message': (body['error'] != null ? ' ()' : (body['message'] ?? 'Registrasi outlet gagal.')),
+      'message': body['message'] ?? 'Registrasi outlet gagal.',
+    };
+  }
+
+  static Future updateProfile({
+    required String name,
+    String? phone,
+    String? password,
+    String? outletName,
+    String? outletAddress,
+    String? outletPhone,
+  }) async {
+    final token = await SessionManager.getToken();
+    final response = await http.put(
+      Uri.parse('${ApiConfig.baseUrl}/auth/profile'),
+      headers: {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode({
+        'name': name,
+        'phone': phone ?? '',
+        if (password != null && password.isNotEmpty) 'password': password,
+        if (outletName != null) 'outletName': outletName,
+        if (outletAddress != null) 'outletAddress': outletAddress,
+        if (outletPhone != null) 'outletPhone': outletPhone,
+      }),
+    );
+
+    final body = jsonDecode(response.body) as Map;
+
+    if (response.statusCode == 200 && body['status'] == 'OK') {
+      final data = body['data'] as Map;
+      if (token != null) {
+        await SessionManager.saveSession(
+          token: token,
+          user: data['user'] as Map,
+          tenant: data['tenant'] as Map?,
+        );
+      }
+      return {'success': true, 'message': body['message'] ?? 'Profil diperbarui.'};
+    }
+
+    return {
+      'success': false,
+      'message': body['message'] ?? 'Gagal memperbarui profil.',
     };
   }
 
