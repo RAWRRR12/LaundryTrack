@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
+import 'core/app_theme.dart';
 import 'core/session_manager.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/login_screen.dart';
@@ -21,10 +22,7 @@ class LaundryTrackApp extends StatelessWidget {
     return MaterialApp(
       title: 'LaundryTrack',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.teal,
-        useMaterial3: true,
-      ),
+      theme: AppTheme.lightTheme,
       home: FutureBuilder<bool>(
         future: _hasActiveSession(),
         builder: (context, snapshot) {

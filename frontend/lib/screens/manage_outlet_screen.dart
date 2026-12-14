@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/app_theme.dart';
 import '../services/outlet_service.dart';
 
 class ManageOutletScreen extends StatefulWidget {
@@ -66,7 +67,7 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(isEdit ? 'Edit Layanan' : 'Tambah Layanan Baru'),
+          title: Text(isEdit ? 'Ubah Layanan' : 'Tambah Layanan Baru'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -77,6 +78,7 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
                     labelText: 'Nama Layanan (misal: Cuci Komplit) *',
                   ),
                 ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: priceCtrl,
                   keyboardType: TextInputType.number,
@@ -87,7 +89,7 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   value: unit,
-                  decoration: const InputDecoration(labelText: 'Satuan'),
+                  decoration: const InputDecoration(labelText: 'Satuan Hitung'),
                   items: const [
                     DropdownMenuItem(value: 'KG', child: Text('Per Kilogram (KG)')),
                     DropdownMenuItem(value: 'PCS', child: Text('Per Satuan (PCS)')),
@@ -96,6 +98,7 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
                     if (val != null) setDialogState(() => unit = val);
                   },
                 ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: estCtrl,
                   keyboardType: TextInputType.number,
@@ -172,20 +175,23 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
                 controller: nameCtrl,
                 decoration: const InputDecoration(labelText: 'Nama Lengkap *'),
               ),
+              const SizedBox(height: 10),
               TextField(
                 controller: emailCtrl,
                 keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(labelText: 'Email Login *'),
               ),
+              const SizedBox(height: 10),
               TextField(
                 controller: phoneCtrl,
                 keyboardType: TextInputType.phone,
                 decoration: const InputDecoration(labelText: 'No. HP (Opsional)'),
               ),
+              const SizedBox(height: 10),
               TextField(
                 controller: passCtrl,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password Awal *'),
+                decoration: const InputDecoration(labelText: 'Kata Sandi Awal *'),
               ),
             ],
           ),
@@ -238,8 +244,8 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
-            Tab(icon: Icon(Icons.local_laundry_service), text: 'Layanan & Harga'),
-            Tab(icon: Icon(Icons.badge), text: 'Daftar Staf'),
+            Tab(icon: Icon(Icons.local_laundry_service_outlined), text: 'Layanan & Harga'),
+            Tab(icon: Icon(Icons.badge_outlined), text: 'Daftar Staf'),
           ],
         ),
       ),
@@ -253,33 +259,71 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
           : TabBarView(
               controller: _tabController,
               children: [
+                // Tab 1: Services
                 _services.isEmpty
                     ? const Center(
-                        child: Text('Belum ada layanan. Tekan "+ Tambah Layanan".'),
+                        child: Text(
+                          'Belum ada layanan. Tekan tombol "+ Tambah Layanan".',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                        ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                         itemCount: _services.length,
                         itemBuilder: (context, index) {
                           final srv = _services[index] as Map;
                           final isActive = srv['isActive'] == true;
                           return Card(
-                            child: ListTile(
-                              title: Text(
-                                srv['name'] ?? '',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  decoration: isActive
-                                      ? null
-                                      : TextDecoration.lineThrough,
-                                ),
-                              ),
-                              subtitle: Text(
-                                'Rp ${srv['price']} / ${srv['unit']} • Est. ${srv['estimatedHours']} jam',
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Row(
                                 children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: isActive
+                                          ? AppTheme.primaryLight
+                                          : const Color(0xFFF1F5F9),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.dry_cleaning_outlined,
+                                      color: isActive
+                                          ? AppTheme.primaryDark
+                                          : AppTheme.textSecondary,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          srv['name'] ?? '',
+                                          style: TextStyle(
+                                            fontSize: 15,
+                                            fontWeight: FontWeight.w700,
+                                            color: isActive
+                                                ? AppTheme.textPrimary
+                                                : AppTheme.textSecondary,
+                                            decoration: isActive
+                                                ? null
+                                                : TextDecoration.lineThrough,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Rp ${srv['price']} / ${srv['unit']} • Est. ${srv['estimatedHours']} jam',
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            color: AppTheme.primaryDark,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                   Switch(
                                     value: isActive,
                                     onChanged: (val) async {
@@ -291,7 +335,8 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
                                     },
                                   ),
                                   IconButton(
-                                    icon: const Icon(Icons.edit),
+                                    tooltip: 'Ubah Layanan',
+                                    icon: const Icon(Icons.edit_outlined),
                                     onPressed: () => _showServiceDialog(srv),
                                   ),
                                 ],
@@ -300,28 +345,63 @@ class _ManageOutletScreenState extends State<ManageOutletScreen>
                           );
                         },
                       ),
+
+                // Tab 2: Staff
                 _staffList.isEmpty
                     ? const Center(
-                        child: Text('Belum ada akun staf di outlet ini.'),
+                        child: Text(
+                          'Belum ada akun staf di outlet ini.',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                        ),
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                         itemCount: _staffList.length,
                         itemBuilder: (context, index) {
                           final stf = _staffList[index] as Map;
+                          final name = (stf['name'] as String?) ?? 'S';
                           return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
                             child: ListTile(
-                              leading: const CircleAvatar(
-                                child: Icon(Icons.person),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              leading: CircleAvatar(
+                                backgroundColor: AppTheme.primaryLight,
+                                child: Text(
+                                  name.isNotEmpty ? name[0].toUpperCase() : 'S',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.primaryDark,
+                                  ),
+                                ),
                               ),
                               title: Text(
-                                stf['name'] ?? '',
-                                style: const TextStyle(fontWeight: FontWeight.bold),
+                                name,
+                                style: const TextStyle(fontWeight: FontWeight.w700),
                               ),
                               subtitle: Text(
-                                '${stf['email']}${stf['phone'] != null ? ' • ${stf['phone']}' : ''}',
+                                '${stf['email']}${stf['phone'] != null && (stf['phone'] as String).isNotEmpty ? ' • ${stf['phone']}' : ''}',
                               ),
-                              trailing: const Chip(label: Text('STAFF')),
+                              trailing: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primaryLight,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Text(
+                                  'STAF',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.primaryDark,
+                                  ),
+                                ),
+                              ),
                             ),
                           );
                         },

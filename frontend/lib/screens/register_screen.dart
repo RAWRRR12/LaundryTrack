@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import '../core/app_theme.dart';
 import '../services/auth_service.dart';
 import 'dashboard_screen.dart';
 
@@ -10,21 +11,21 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  // Controller umum
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _passwordCtrl = TextEditingController();
 
-  // Controller khusus Owner
   final _outletNameCtrl = TextEditingController();
   final _outletAddressCtrl = TextEditingController();
   final _outletPhoneCtrl = TextEditingController();
 
+  bool _isOwner = false;
+  bool _obscurePassword = true;
   bool _isLoading = false;
   String? _errorMessage;
 
-  Future<void> _submitRegister({required bool isOwner}) async {
+  Future<void> _submitRegister() async {
     final name = _nameCtrl.text.trim();
     final email = _emailCtrl.text.trim();
     final password = _passwordCtrl.text;
@@ -36,7 +37,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    if (isOwner && outletName.isEmpty) {
+    if (_isOwner && outletName.isEmpty) {
       setState(() => _errorMessage = 'Nama outlet laundry wajib diisi.');
       return;
     }
@@ -47,7 +48,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     });
 
     try {
-      final result = isOwner
+      final result = _isOwner
           ? await AuthService.registerOwner(
               name: name,
               email: email,
@@ -96,144 +97,220 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  Widget _buildForm({required bool isOwner}) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                isOwner ? 'Informasi Pemilik (Owner)' : 'Informasi Pelanggan',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Lengkap *',
-                  prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email *',
-                  prefixIcon: Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _phoneCtrl,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                  labelText: 'Nomor HP / WhatsApp',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _passwordCtrl,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Password *',
-                  prefixIcon: Icon(Icons.lock_outline),
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (isOwner) ...[
-                const SizedBox(height: 24),
-                const Text(
-                  'Informasi Outlet Laundry',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _outletNameCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Nama Outlet Laundry *',
-                    hintText: 'Contoh: Bersih Kilat Laundry',
-                    prefixIcon: Icon(Icons.storefront_outlined),
-                    border: OutlineInputBorder(),
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Daftar Akun Baru'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Role Switcher Card
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Pilih Jenis Akun',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment<bool>(
+                              value: false,
+                              icon: Icon(Icons.person_outline),
+                              label: Text('Pelanggan'),
+                            ),
+                            ButtonSegment<bool>(
+                              value: true,
+                              icon: Icon(Icons.storefront_outlined),
+                              label: Text('Pemilik Outlet'),
+                            ),
+                          ],
+                          selected: {_isOwner},
+                          onSelectionChanged: (selection) {
+                            setState(() {
+                              _isOwner = selection.first;
+                              _errorMessage = null;
+                            });
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _outletAddressCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Alamat Outlet',
-                    prefixIcon: Icon(Icons.location_on_outlined),
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _outletPhoneCtrl,
-                  keyboardType: TextInputType.phone,
-                  decoration: const InputDecoration(
-                    labelText: 'No. Telepon Outlet (opsional)',
-                    prefixIcon: Icon(Icons.call_outlined),
-                    border: OutlineInputBorder(),
+                const SizedBox(height: 14),
+
+                // Form Card
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              _isOwner ? Icons.badge_outlined : Icons.person_pin_outlined,
+                              color: AppTheme.primary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              _isOwner ? 'Data Pemilik (Owner)' : 'Data Pelanggan',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _nameCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Nama Lengkap *',
+                            prefixIcon: Icon(Icons.person_outline),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _emailCtrl,
+                          keyboardType: TextInputType.emailAddress,
+                          decoration: const InputDecoration(
+                            labelText: 'Email *',
+                            prefixIcon: Icon(Icons.email_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _phoneCtrl,
+                          keyboardType: TextInputType.phone,
+                          decoration: const InputDecoration(
+                            labelText: 'Nomor HP / WhatsApp',
+                            prefixIcon: Icon(Icons.phone_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _passwordCtrl,
+                          obscureText: _obscurePassword,
+                          decoration: InputDecoration(
+                            labelText: 'Kata Sandi *',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                              onPressed: () {
+                                setState(() => _obscurePassword = !_obscurePassword);
+                              },
+                            ),
+                          ),
+                        ),
+                        if (_isOwner) ...[
+                          const Divider(height: 32),
+                          const Row(
+                            children: [
+                              Icon(Icons.storefront_outlined,
+                                  color: AppTheme.primary, size: 20),
+                              SizedBox(width: 8),
+                              Text(
+                                'Informasi Outlet Laundry',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+                          TextField(
+                            controller: _outletNameCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Nama Outlet Laundry *',
+                              hintText: 'Contoh: Bersih Kilat Laundry',
+                              prefixIcon: Icon(Icons.store_mall_directory_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _outletAddressCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Alamat Outlet',
+                              prefixIcon: Icon(Icons.location_on_outlined),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _outletPhoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            decoration: const InputDecoration(
+                              labelText: 'No. Telepon Outlet (opsional)',
+                              prefixIcon: Icon(Icons.call_outlined),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        if (_errorMessage != null)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 14),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: Colors.red.shade200),
+                            ),
+                            child: Text(
+                              _errorMessage!,
+                              style: TextStyle(
+                                color: Colors.red.shade800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        SizedBox(
+                          height: 48,
+                          child: FilledButton(
+                            onPressed: _isLoading ? null : _submitRegister,
+                            child: _isLoading
+                                ? const SizedBox(
+                                    height: 20,
+                                    width: 20,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(_isOwner
+                                    ? 'Daftar & Buat Outlet'
+                                    : 'Daftar sebagai Pelanggan'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
-              const SizedBox(height: 20),
-              if (_errorMessage != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    _errorMessage!,
-                    style: const TextStyle(color: Colors.red),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: _isLoading ? null : () => _submitRegister(isOwner: isOwner),
-                  child: _isLoading
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                        )
-                      : Text(isOwner ? 'Daftar & Buat Outlet' : 'Daftar sebagai Pelanggan'),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Daftar Akun Baru'),
-          bottom: TabBar(
-            onTap: (_) => setState(() => _errorMessage = null),
-            tabs: const [
-              Tab(icon: Icon(Icons.person), text: 'Pelanggan (Customer)'),
-              Tab(icon: Icon(Icons.store), text: 'Buka Outlet (Owner)'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            _buildForm(isOwner: false),
-            _buildForm(isOwner: true),
-          ],
         ),
       ),
     );
