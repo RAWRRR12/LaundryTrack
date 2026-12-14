@@ -4,21 +4,21 @@ import '../core/api_config.dart';
 import '../core/session_manager.dart';
 
 class AuthService {
-  static Future login(String email, String password) async {
+  static Future<Map<String, dynamic>> login(String email, String password) async {
     final response = await http.post(
       Uri.parse('${ApiConfig.baseUrl}/auth/login'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email, 'password': password}),
     );
 
-    final body = jsonDecode(response.body) as Map;
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
 
     if (response.statusCode == 200 && body['status'] == 'OK') {
-      final data = body['data'] as Map;
+      final data = body['data'] as Map<String, dynamic>;
       await SessionManager.saveSession(
         token: data['token'] as String,
-        user: data['user'] as Map,
-        tenant: data['tenant'] as Map?,
+        user: data['user'] as Map<String, dynamic>,
+        tenant: data['tenant'] as Map<String, dynamic>?,
       );
       return {'success': true, 'data': data};
     }
@@ -29,7 +29,7 @@ class AuthService {
     };
   }
 
-  static Future registerCustomer({
+  static Future<Map<String, dynamic>> registerCustomer({
     required String name,
     required String email,
     required String password,
@@ -46,13 +46,13 @@ class AuthService {
       }),
     );
 
-    final body = jsonDecode(response.body) as Map;
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
 
     if (response.statusCode == 201 && body['status'] == 'OK') {
-      final data = body['data'] as Map;
+      final data = body['data'] as Map<String, dynamic>;
       await SessionManager.saveSession(
         token: data['token'] as String,
-        user: data['user'] as Map,
+        user: data['user'] as Map<String, dynamic>,
         tenant: null,
       );
       return {'success': true, 'data': data};
@@ -64,7 +64,7 @@ class AuthService {
     };
   }
 
-  static Future registerOwner({
+  static Future<Map<String, dynamic>> registerOwner({
     required String name,
     required String email,
     required String password,
@@ -87,14 +87,14 @@ class AuthService {
       }),
     );
 
-    final body = jsonDecode(response.body) as Map;
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
 
     if (response.statusCode == 201 && body['status'] == 'OK') {
-      final data = body['data'] as Map;
+      final data = body['data'] as Map<String, dynamic>;
       await SessionManager.saveSession(
         token: data['token'] as String,
-        user: data['user'] as Map,
-        tenant: data['tenant'] as Map?,
+        user: data['user'] as Map<String, dynamic>,
+        tenant: data['tenant'] as Map<String, dynamic>?,
       );
       return {'success': true, 'data': data};
     }
@@ -105,7 +105,7 @@ class AuthService {
     };
   }
 
-  static Future updateProfile({
+  static Future<Map<String, dynamic>> updateProfile({
     required String name,
     String? phone,
     String? password,
@@ -124,21 +124,21 @@ class AuthService {
         'name': name,
         'phone': phone ?? '',
         if (password != null && password.isNotEmpty) 'password': password,
-        if (outletName != null) 'outletName': outletName,
-        if (outletAddress != null) 'outletAddress': outletAddress,
-        if (outletPhone != null) 'outletPhone': outletPhone,
+        'outletName': ?outletName,
+        'outletAddress': ?outletAddress,
+        'outletPhone': ?outletPhone,
       }),
     );
 
-    final body = jsonDecode(response.body) as Map;
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
 
     if (response.statusCode == 200 && body['status'] == 'OK') {
-      final data = body['data'] as Map;
+      final data = body['data'] as Map<String, dynamic>;
       if (token != null) {
         await SessionManager.saveSession(
           token: token,
-          user: data['user'] as Map,
-          tenant: data['tenant'] as Map?,
+          user: data['user'] as Map<String, dynamic>,
+          tenant: data['tenant'] as Map<String, dynamic>?,
         );
       }
       return {'success': true, 'message': body['message'] ?? 'Profil diperbarui.'};
@@ -150,7 +150,38 @@ class AuthService {
     };
   }
 
-  static Future logout() async {
+  static Future<Map<String, dynamic>> resetPassword({
+    required String email,
+    required String phone,
+    required String newPassword,
+  }) async {
+    final response = await http.post(
+      Uri.parse('${ApiConfig.baseUrl}/auth/reset-password'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email,
+        'phone': phone,
+        'newPassword': newPassword,
+      }),
+    );
+
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+
+    if (response.statusCode == 200 && body['status'] == 'OK') {
+      return {
+        'success': true,
+        'message': body['message'] ?? 'Kata sandi berhasil direset.',
+      };
+    }
+
+    return {
+      'success': false,
+      'message': body['message'] ?? 'Gagal mereset kata sandi.',
+    };
+  }
+
+  static Future<void> logout() async {
     await SessionManager.clearSession();
   }
 }
+

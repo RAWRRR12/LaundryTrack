@@ -50,6 +50,178 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _showForgotPasswordDialog() async {
+    final emailCtrl = TextEditingController(text: _emailController.text.trim());
+    final phoneCtrl = TextEditingController();
+    final newPassCtrl = TextEditingController();
+    bool obscureNewPass = true;
+    bool isSubmitting = false;
+    String? dialogError;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            Future<void> submitReset() async {
+              final email = emailCtrl.text.trim();
+              final phone = phoneCtrl.text.trim();
+              final newPass = newPassCtrl.text;
+
+              if (email.isEmpty || phone.isEmpty || newPass.isEmpty) {
+                setDialogState(() {
+                  dialogError = 'Semua kolom wajib diisi.';
+                });
+                return;
+              }
+              if (newPass.trim().length < 6) {
+                setDialogState(() {
+                  dialogError = 'Kata sandi baru minimal 6 karakter.';
+                });
+                return;
+              }
+
+              setDialogState(() {
+                isSubmitting = true;
+                dialogError = null;
+              });
+
+              try {
+                final res = await AuthService.resetPassword(
+                  email: email,
+                  phone: phone,
+                  newPassword: newPass,
+                );
+
+                if (!dialogContext.mounted) return;
+
+                if (res['success'] == true) {
+                  Navigator.of(dialogContext).pop();
+                  if (!mounted) return;
+                  setState(() {
+                    _emailController.text = email;
+                    _passwordController.clear();
+                    _errorMessage = null;
+                  });
+                  ScaffoldMessenger.of(this.context).showSnackBar(
+                    SnackBar(
+                      content: Text(res['message'] as String),
+                      backgroundColor: Colors.green.shade700,
+                    ),
+                  );
+                } else {
+                  setDialogState(() {
+                    isSubmitting = false;
+                    dialogError = res['message'] as String?;
+                  });
+                }
+              } catch (e) {
+                if (!dialogContext.mounted) return;
+                setDialogState(() {
+                  isSubmitting = false;
+                  dialogError = 'Gagal terhubung ke server ()';
+                });
+              }
+            }
+
+            return AlertDialog(
+              title: const Text(
+                'Reset Kata Sandi',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Masukkan email dan nomor HP yang terdaftar pada akun Anda (Owner, Staff, atau Customer).',
+                      style: TextStyle(fontSize: 13, color: AppTheme.textSecondary),
+                    ),
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: emailCtrl,
+                      keyboardType: TextInputType.emailAddress,
+                      decoration: const InputDecoration(
+                        labelText: 'Email Terdaftar',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: const InputDecoration(
+                        labelText: 'Nomor HP Terdaftar',
+                        hintText: 'Contoh: 08123456789',
+                        prefixIcon: Icon(Icons.phone_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: newPassCtrl,
+                      obscureText: obscureNewPass,
+                      decoration: InputDecoration(
+                        labelText: 'Kata Sandi Baru',
+                        prefixIcon: const Icon(Icons.lock_reset_outlined),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscureNewPass
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                          ),
+                          onPressed: () {
+                            setDialogState(() => obscureNewPass = !obscureNewPass);
+                          },
+                        ),
+                      ),
+                    ),
+                    if (dialogError != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.red.shade200),
+                        ),
+                        child: Text(
+                          dialogError!,
+                          style: TextStyle(color: Colors.red.shade800, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isSubmitting ? null : () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Batal'),
+                ),
+                FilledButton(
+                  onPressed: isSubmitting ? null : submitReset,
+                  child: isSubmitting
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        )
+                      : const Text('Simpan Sandi Baru'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    emailCtrl.dispose();
+    phoneCtrl.dispose();
+    newPassCtrl.dispose();
+  }
+
   @override
   void dispose() {
     _emailController.dispose();
@@ -170,7 +342,25 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             onSubmitted: (_) => _handleLogin(),
                           ),
-                          const SizedBox(height: 18),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _isLoading ? null : _showForgotPasswordDialog,
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Lupa Kata Sandi?',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           if (_errorMessage != null)
                             Container(
                               margin: const EdgeInsets.only(bottom: 14),
@@ -320,4 +510,5 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 }
+
 

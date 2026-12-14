@@ -321,10 +321,76 @@ const updateProfile = async (req, res) => {
     }
 };
 
+// 6. Reset Password (Semua Role via Verifikasi Email & No. HP)
+const resetPassword = async (req, res) => {
+    try {
+        const { email, phone, newPassword } = req.body;
+
+        if (!email || !phone || !newPassword) {
+            return res.status(400).json({
+                status: 'ERROR',
+                message: 'Email, nomor HP terdaftar, dan kata sandi baru wajib diisi.',
+            });
+        }
+
+        if (newPassword.trim().length < 6) {
+            return res.status(400).json({
+                status: 'ERROR',
+                message: 'Kata sandi baru minimal 6 karakter.',
+            });
+        }
+
+        const user = await prisma.user.findUnique({
+            where: { email: email.trim().toLowerCase() },
+        });
+
+        if (!user) {
+            return res.status(404).json({
+                status: 'ERROR',
+                message: 'Email tidak ditemukan.',
+            });
+        }
+
+        if (!user.phone) {
+            return res.status(400).json({
+                status: 'ERROR',
+                message: 'Akun ini belum memiliki nomor HP terdaftar.',
+            });
+        }
+
+        const normalizePhone = (p) => p.replace(/\D/g, '').replace(/^62/, '0');
+        if (normalizePhone(user.phone) !== normalizePhone(phone)) {
+            return res.status(401).json({
+                status: 'ERROR',
+                message: 'Nomor HP tidak sesuai dengan data akun.',
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(newPassword.trim(), 10);
+        await prisma.user.update({
+            where: { id: user.id },
+            data: { password: hashedPassword },
+        });
+
+        res.json({
+            status: 'OK',
+            message: 'Kata sandi berhasil direset. Silakan masuk dengan kata sandi baru.',
+        });
+    } catch (error) {
+        res.status(500).json({
+            status: 'ERROR',
+            message: 'Terjadi kesalahan saat mereset kata sandi.',
+            error: error.message,
+        });
+    }
+};
+
 module.exports = {
     registerOwner,
     registerCustomer,
     login,
     getMe,
     updateProfile,
+    resetPassword,
 };
+
